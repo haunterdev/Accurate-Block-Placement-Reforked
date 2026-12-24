@@ -12,21 +12,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin implements IMinecraftAccessor {
 
-    @Shadow(aliases = {"rightClickDelay"})
-    private int f_91011_;
+    @Shadow
+    private int rightClickDelay;
 
-    @Shadow(aliases = {"startUseItem"})
-    protected abstract void m_91277_();
+    @Shadow
+    protected abstract void startUseItem();
 
     @Override
     public void accurateblockplacement_doItemUseBypassDisable() {
-        Boolean oldValue = AccurateBlockPlacement.disableNormalItemUse;
+        boolean oldValue = AccurateBlockPlacement.disableNormalItemUse;
         AccurateBlockPlacement.disableNormalItemUse = false;
-        this.m_91277_();
+        this.startUseItem();
         AccurateBlockPlacement.disableNormalItemUse = oldValue;
     }
 
-    @Inject(method = "m_91277_", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void onStartUseItem(CallbackInfo ci) {
         if (AccurateBlockPlacement.disableNormalItemUse) {
             ci.cancel();
@@ -35,11 +35,11 @@ public abstract class MinecraftMixin implements IMinecraftAccessor {
 
     @Override
     public void accurateblockplacement_setRightClickDelay(int delay) {
-        this.f_91011_ = delay;
+        this.rightClickDelay = delay;
     }
 
     @Override
     public int accurateblockplacement_getRightClickDelay() {
-        return this.f_91011_;
+        return this.rightClickDelay;
     }
 }
