@@ -1,11 +1,23 @@
 # Accurate Block Placement
 
-A 1.20.1 port of [Accurate Block Placement Reborn](https://modrinth.com/mod/accurate-block-placement-reborn) by Clayborn, Flourick, KadTheHunter and schwar.
+A 26.1 to 26.1.2 port of [Accurate Block Placement Reborn](https://modrinth.com/mod/accurate-block-placement-reborn) by Clayborn, Flourick, KadTheHunter and schwar.
 
 Hold your use key and look at a new block and it places itself, however fast you move.
 No missed placements, no double-placing on the same spot.
 
-Looking for 1.12.2? See the [`1.12.2` branch](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/1.12.2).
+## Versions
+
+Each branch builds one jar.
+
+| Minecraft | Loader | Branch |
+|---|---|---|
+| 1.12.2 | Forge | [`1.12.2`](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/1.12.2) |
+| 1.20 to 1.20.4 | Forge | [`master`](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/master) |
+| 1.20.6 to 1.21.8 | NeoForge | [`1.21.1`](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/1.21.1) |
+| 1.21.9 and 1.21.10 | NeoForge | [`1.21.10`](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/1.21.10) |
+| 1.21.11 | NeoForge | [`1.21.11`](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/1.21.11) |
+| 26.1 to 26.1.2 | NeoForge | this one |
+| 26.2 to 26.4.1 | NeoForge | [`26.2`](https://github.com/haunterdev/Accurate-Block-Placement-Reforked/tree/26.2) |
 
 ## Features
 
@@ -22,13 +34,13 @@ Client side.
 
 ## Requirements
 
-- Minecraft 1.20.1
-- Forge 47.4.10 or newer
+- Minecraft 26.1 to 26.1.2
+- NeoForge for your Minecraft version
 
 ## Installation
 
-1. Install Forge for 1.20.1.
-2. Put `accurateblockplacement-1.3.1.jar` in your `mods` folder.
+1. Install NeoForge for your Minecraft version.
+2. Put `accurateblockplacement-26.1.2-1.3.1.jar` in your `mods` folder.
 
 ## Warning
 

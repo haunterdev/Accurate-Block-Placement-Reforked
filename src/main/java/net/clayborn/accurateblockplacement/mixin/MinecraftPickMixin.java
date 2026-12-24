@@ -1,28 +1,24 @@
 package net.clayborn.accurateblockplacement.mixin;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Iterator;
 
+import com.mojang.blaze3d.platform.Window;
 import net.clayborn.accurateblockplacement.AccurateBlockPlacement;
 import net.clayborn.accurateblockplacement.IKeyMappingAccessor;
 import net.clayborn.accurateblockplacement.IMinecraftAccessor;
+import net.clayborn.accurateblockplacement.UseOverrides;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -32,13 +28,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(GameRenderer.class)
-public abstract class GameRendererMixin {
-
-    @Unique
-    private static final String blockUseMethodName = accurateblockplacement$getBlockUseMethodName();
-    @Unique
-    private static final String itemUseMethodName = accurateblockplacement$getItemUseMethodName();
+@Mixin(Minecraft.class)
+public abstract class MinecraftPickMixin {
 
     @Unique
     private BlockPos lastSeenBlockPos = null;
@@ -47,11 +38,11 @@ public abstract class GameRendererMixin {
     @Unique
     private Vec3 lastPlayerPlacedBlockPos = null;
     @Unique
-    private Boolean autoRepeatWaitingOnCooldown = true;
+    private boolean autoRepeatWaitingOnCooldown = true;
     @Unique
     private Vec3 lastFreshPressMouseRatio = null;
     @Unique
-    private ArrayList<HitResult> backFillList = new ArrayList<>();
+    private final ArrayList<HitResult> backFillList = new ArrayList<>();
     @Unique
     private Item lastItemInUse = null;
     @Unique
@@ -69,71 +60,20 @@ public abstract class GameRendererMixin {
         return null;
     }
 
+    /** The mouse position as a share of the window size, or null while the window has no size. */
     @Unique
-    private static String accurateblockplacement$getBlockUseMethodName() {
-        for (Method method : Block.class.getMethods()) {
-            Class<?>[] types = method.getParameterTypes();
-            if (types.length == 6
-                    && types[0] == BlockState.class
-                    && types[1] == Level.class
-                    && types[2] == BlockPos.class
-                    && types[3] == Player.class
-                    && types[4] == InteractionHand.class
-                    && types[5] == BlockHitResult.class) {
-                return method.getName();
-            }
+    private static Vec3 accurateblockplacement$getMouseRatio(Minecraft mc) {
+        Window window = mc.getWindow();
+        if (window.getGuiScaledWidth() <= 0 || window.getGuiScaledHeight() <= 0) {
+            return null;
         }
-        return null;
+        return new Vec3(
+                mc.mouseHandler.getScaledXPos(window) / window.getGuiScaledWidth(),
+                mc.mouseHandler.getScaledYPos(window) / window.getGuiScaledHeight(),
+                0.0);
     }
 
-    @Unique
-    private Boolean accurateblockplacement$doesBlockHaveOverriddenUseMethod(Block block) {
-        if (blockUseMethodName == null) {
-            System.out.println("[AccurateBlockPlacement] ERROR: blockUseMethodName is null!");
-            return false;
-        }
-        try {
-            return !block.getClass().getMethod(blockUseMethodName,
-                    BlockState.class, Level.class, BlockPos.class,
-                    Player.class, InteractionHand.class, BlockHitResult.class)
-                    .getDeclaringClass().equals(BlockBehaviour.class);
-        } catch (Exception e) {
-            System.out.println("[AccurateBlockPlacement] ERROR: Unable to find block " + block.getClass().getName() + " use method!");
-            return false;
-        }
-    }
-
-    @Unique
-    private static String accurateblockplacement$getItemUseMethodName() {
-        for (Method method : Item.class.getMethods()) {
-            Class<?>[] types = method.getParameterTypes();
-            if (types.length == 3
-                    && types[0] == Level.class
-                    && types[1] == Player.class
-                    && types[2] == InteractionHand.class) {
-                return method.getName();
-            }
-        }
-        return null;
-    }
-
-    @Unique
-    private Boolean accurateblockplacement$doesItemHaveOverriddenUseMethod(Item item) {
-        if (itemUseMethodName == null) {
-            System.out.println("[AccurateBlockPlacement] ERROR: itemUseMethodName is null!");
-            return false;
-        }
-        try {
-            return !item.getClass().getMethod(itemUseMethodName,
-                    Level.class, Player.class, InteractionHand.class)
-                    .getDeclaringClass().equals(Item.class);
-        } catch (Exception e) {
-            System.out.println("[AccurateBlockPlacement] ERROR: Unable to find item " + item.getClass().getName() + " use method!");
-            return false;
-        }
-    }
-
-    @Inject(method = "m_109087_", at = @At("RETURN"))
+    @Inject(method = "pick(F)V", at = @At("RETURN"))
     private void onPickComplete(float partialTick, CallbackInfo ci) {
         if (!AccurateBlockPlacement.isEnabled) {
             AccurateBlockPlacement.disableNormalItemUse = false;
@@ -173,10 +113,7 @@ public abstract class GameRendererMixin {
             this.lastPlayerPlacedBlockPos = null;
             this.autoRepeatWaitingOnCooldown = true;
             this.backFillList.clear();
-            this.lastFreshPressMouseRatio = (mc.getWindow().getWidth() > 0 && mc.getWindow().getHeight() > 0)
-                    ? new Vec3(mc.mouseHandler.xpos() / (double) mc.getWindow().getWidth(),
-                    mc.mouseHandler.ypos() / (double) mc.getWindow().getHeight(), 0.0)
-                    : null;
+            this.lastFreshPressMouseRatio = accurateblockplacement$getMouseRatio(mc);
             this.lastItemInUse = currentItem;
         }
 
@@ -188,7 +125,7 @@ public abstract class GameRendererMixin {
             return;
         }
 
-        if (currentItem.isEdible() || accurateblockplacement$doesItemHaveOverriddenUseMethod(currentItem)) {
+        if (mc.player.getItemInHand(handOfCurrentItemInUse).has(DataComponents.FOOD) || UseOverrides.isUsable(currentItem)) {
             return;
         }
 
@@ -196,12 +133,8 @@ public abstract class GameRendererMixin {
             return;
         }
 
-        InteractionHand otherHand = (handOfCurrentItemInUse == InteractionHand.MAIN_HAND)
-                ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        ItemStack otherHandStack = mc.player.getItemInHand(otherHand);
-        if (!otherHandStack.isEmpty()
-                && (otherHandStack.getItem().isEdible() || accurateblockplacement$doesItemHaveOverriddenUseMethod(otherHandStack.getItem()))
-                && mc.player.isUsingItem()) {
+        // A shield, a bow or food in use in the other hand keeps the click.
+        if (mc.player.isUsingItem()) {
             return;
         }
 
@@ -209,15 +142,15 @@ public abstract class GameRendererMixin {
         BlockPos blockHitPos = blockHitResult.getBlockPos();
         Block targetBlock = mc.level.getBlockState(blockHitPos).getBlock();
 
-        boolean isTargetBlockActivatable = accurateblockplacement$doesBlockHaveOverriddenUseMethod(targetBlock);
+        boolean isTargetBlockActivatable = UseOverrides.isUsable(targetBlock);
         // A raycast mod can point hitResult past a block with no collision box (an open fence
         // gate) at the solid block behind it. Trace again with the OUTLINE shape, and if that
         // hits a usable block, leave the click to vanilla (GitHub issue #2).
-        if (!isTargetBlockActivatable && mc.gameMode != null) {
-            HitResult outlineHit = mc.player.pick(mc.gameMode.getPickRange(), partialTick, false);
+        if (!isTargetBlockActivatable) {
+            HitResult outlineHit = mc.player.pick(mc.player.blockInteractionRange(), partialTick, false);
             if (outlineHit != null && outlineHit.getType() == HitResult.Type.BLOCK) {
                 Block outlineBlock = mc.level.getBlockState(((BlockHitResult) outlineHit).getBlockPos()).getBlock();
-                isTargetBlockActivatable = accurateblockplacement$doesBlockHaveOverriddenUseMethod(outlineBlock);
+                isTargetBlockActivatable = UseOverrides.isUsable(outlineBlock);
             }
         }
         if (isTargetBlockActivatable && !mc.player.isShiftKeyDown()) {
@@ -252,13 +185,7 @@ public abstract class GameRendererMixin {
 
             IMinecraftAccessor mcAccessor = (IMinecraftAccessor) mc;
 
-            Vec3 currentMouseRatio = null;
-            if (mc.getWindow().getWidth() > 0 && mc.getWindow().getHeight() > 0) {
-                currentMouseRatio = new Vec3(
-                        mc.mouseHandler.xpos() / (double) mc.getWindow().getWidth(),
-                        mc.mouseHandler.ypos() / (double) mc.getWindow().getHeight(),
-                        0.0);
-            }
+            Vec3 currentMouseRatio = accurateblockplacement$getMouseRatio(mc);
 
             boolean isPlacementTargetFresh =
                     ((this.lastSeenBlockPos == null || !this.lastSeenBlockPos.equals(blockHitPos))
@@ -282,9 +209,7 @@ public abstract class GameRendererMixin {
                     if (this.autoRepeatWaitingOnCooldown && !freshKeyPress) {
                         this.autoRepeatWaitingOnCooldown = false;
                         HitResult currentHitResult = mc.hitResult;
-                        Iterator<HitResult> iterator = this.backFillList.iterator();
-                        while (iterator.hasNext()) {
-                            HitResult prevHitResult = iterator.next();
+                        for (HitResult prevHitResult : this.backFillList) {
                             mc.hitResult = prevHitResult;
                             mcAccessor.accurateblockplacement_doItemUseBypassDisable();
                         }
@@ -301,9 +226,9 @@ public abstract class GameRendererMixin {
                                 this.lastPlayerPlacedBlockPos = mc.player.position();
                             } else {
                                 Vec3 normal = new Vec3(
-                                        targetPlacement.getClickedFace().getNormal().getX(),
-                                        targetPlacement.getClickedFace().getNormal().getY(),
-                                        targetPlacement.getClickedFace().getNormal().getZ());
+                                        targetPlacement.getClickedFace().getStepX(),
+                                        targetPlacement.getClickedFace().getStepY(),
+                                        targetPlacement.getClickedFace().getStepZ());
                                 Vec3 summedLastPlayerPos = this.lastPlayerPlacedBlockPos.add(normal);
                                 Vec3 newLastPlayerPlacedPos = null;
                                 switch (targetPlacement.getClickedFace().getAxis()) {
