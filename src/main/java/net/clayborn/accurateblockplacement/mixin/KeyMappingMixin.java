@@ -8,11 +8,11 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(KeyMapping.class)
 public abstract class KeyMappingMixin implements IKeyMappingAccessor {
 
-    @Shadow(aliases = {"clickCount"})
-    private int f_90818_;
+    @Shadow
+    private int clickCount;
 
     @Override
     public int accurateblockplacement_getClickCount() {
-        return this.f_90818_;
+        return this.clickCount;
     }
 }

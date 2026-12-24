@@ -4,59 +4,52 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
-@Mod(AccurateBlockPlacement.MODID)
+@Mod(value = AccurateBlockPlacement.MODID, dist = Dist.CLIENT)
 public class AccurateBlockPlacement {
     public static final String MODID = "accurateblockplacement";
 
-    public static Boolean disableNormalItemUse = false;
+    public static boolean disableNormalItemUse = false;
     public static boolean isEnabled = true;
 
     private static KeyMapping toggleKey;
 
-    public AccurateBlockPlacement() {
-        // Key registration lives in ClientModEvents below. Registering it from this constructor
-        // made the mod-bus listener resolve RegisterKeyMappingsEvent, which loads the client-only
-        // Options class and crashed a dedicated server at mod construction.
+    public AccurateBlockPlacement(IEventBus modBus) {
+        modBus.addListener(AccurateBlockPlacement::registerKeys);
+        NeoForge.EVENT_BUS.addListener(AccurateBlockPlacement::onClientTick);
     }
 
-    @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-    public static class ClientModEvents {
-        @SubscribeEvent
-        public static void registerKeys(RegisterKeyMappingsEvent event) {
-            toggleKey = new KeyMapping(
-                    "key.accurateblockplacement.toggle",
-                    InputConstants.Type.KEYSYM,
-                    InputConstants.UNKNOWN.getValue(),
-                    "key.categories.accurateblockplacement"
+    private static void registerKeys(RegisterKeyMappingsEvent event) {
+        KeyMapping.Category category = new KeyMapping.Category(ResourceLocation.fromNamespaceAndPath(MODID, "main"));
+        event.registerCategory(category);
+        toggleKey = new KeyMapping(
+                "key.accurateblockplacement.toggle",
+                InputConstants.Type.KEYSYM,
+                InputConstants.UNKNOWN.getValue(),
+                category
+        );
+        event.register(toggleKey);
+    }
+
+    private static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+
+        while (toggleKey != null && toggleKey.consumeClick()) {
+            isEnabled = !isEnabled;
+            mc.player.displayClientMessage(
+                    Component.translatable(isEnabled
+                            ? "message.accurateblockplacement.enabled"
+                            : "message.accurateblockplacement.disabled"),
+                    true
             );
-            event.register(toggleKey);
-        }
-    }
-
-    @Mod.EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
-    public static class ClientEvents {
-        @SubscribeEvent
-        public static void onClientTick(TickEvent.ClientTickEvent event) {
-            if (event.phase != TickEvent.Phase.END) return;
-
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) return;
-
-            while (toggleKey != null && toggleKey.consumeClick()) {
-                isEnabled = !isEnabled;
-                mc.player.displayClientMessage(
-                        Component.translatable(isEnabled
-                                ? "message.accurateblockplacement.enabled"
-                                : "message.accurateblockplacement.disabled"),
-                        true
-                );
-            }
         }
     }
 }
